@@ -1,0 +1,12 @@
+[project]
+name = "bluetooth-communication"
+version = "0.1.0"
+description = "Send text between a PC and an Arduino over BLE (HM-10), using an ESP32 as a USB bridge."
+requires-python = ">=3.12"
+dependencies = [
+    "bleak",
+    "pyserial",
+]
+
+[tool.uv]
+package = false

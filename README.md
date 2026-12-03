@@ -1,43 +1,44 @@
-# CarCarImprove Wireless
+# Wireless Communication
 
-Send text between your PC and an Arduino over Bluetooth Low Energy (BLE), using an HM-10 module on the Arduino.
+Send text between your PC and an Arduino over Bluetooth Low Energy (BLE), using an HM-10 module on the Arduino. There are two routes here.
 
 ```
 PC (Python) ── USB ── ESP32 ── BLE ── HM-10 ── Arduino Mega      ESP32 bridge
 PC (Python) ───────── BLE ─────────── HM-10 ── Arduino Mega      Direct BLE
 ```
 
-- **ESP32 bridge**: an ESP32 on a USB port does the Bluetooth part, so it works the same on every PC. Use this for your own programs.
-- **Direct BLE**: the PC's own Bluetooth talks to the HM-10. It is here as a demo only.
+- **ESP32 bridge**: use an ESP32 on a USB port doing the BT tasks.
+- **Direct BLE**: use PC's own BT (BLE 4.0+ required).
 
-Contents:
+Contents: (as a team, you won't bother with the last session)
 
-- [Part 1: Chat demo](#part-1-chat-demo): set up the HM-10 and check that everything works.
-- [Part 2: Using it in your own program](#part-2-using-it-in-your-own-program): the Python API.
+- [Part 1: Chat demo](#part-1-chat-demo): setting up and communication checks
+- [Part 2: Using it in your own program](#part-2-using-it-in-your-own-program): the Python API provided.
 - [Troubleshooting](#troubleshooting)
-- [For developers](#for-developers): flashing the ESP32 and how the project works inside. You do not need it to use the system.
+- [For developers](#for-developers): flashing the ESP32, project architecture.
 
 ## What you need
 
 - Arduino Mega and an HM-10 module
-- An ESP32 board with the `esp32-hm10` firmware (the one you were given is flashed already)
-- USB cables
-- [Arduino IDE](https://www.arduino.cc/en/software)
-- Python 3.12
+- An ESP32 board with the `esp32-hm10` firmware
+   - which the teams should receive from TAs
+- USB cables or whatever helping hardwares
+- [Arduino IDE](https://www.arduino.cc/en/software), [PlatformIO](https://platformio.org/) or whatever IDE/CLI you like
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (it installs Python 3.12+ for you)
 
 ## Part 1: Chat demo
 
-### Step 1: Get the code
+### Step 1: Get the code & Set up the environment
 
 ```bash
-git clone https://github.com/ANCuber/CarCarImproveWireless.git
-cd CarCarImproveWireless
-pip install pyserial bleak
+git clone https://github.com/carcar1152/bluetooth-communication.git 
+cd bluetooth-communication
+uv sync
 ```
 
 ### Step 2: Set up the HM-10
 
-1. Wire the HM-10 to the Arduino Mega:
+1. Wire the HM-10 to the Arduino Mega: // FIXME: voltage
 
    | HM-10 pin | Arduino Mega pin |
    |-----------|------------------|
@@ -46,9 +47,7 @@ pip install pyserial bleak
    | TX        | RX3 (pin 15)     |
    | RX        | TX3 (pin 14)     |
 
-   This wiring is for the course's HM-10 board. For any other HM-10 board, read [Buying HM-10 boards](#buying-hm-10-boards) first.
-
-2. Open [init_hm10/init_hm10.ino](init_hm10/init_hm10.ino) in Arduino IDE. Change `CUSTOM_NAME` to a name nobody else in the room uses (at most 12 characters).
+2. Open [init_hm10/init_hm10.ino](init_hm10/init_hm10.ino). Change `CUSTOM_NAME` to a name nobody else in the room uses (at most 12 characters).
 
    ![Edit the HM-10 name](resource/edit_init_hm10.png)
 
@@ -56,7 +55,9 @@ pip install pyserial bleak
 
    ![Result of init_hm10](resource/init_hm10_result.png)
 
-Keep this sketch on the Mega and the Serial Monitor open. You chat through them in the next step.
+   Keep this sketch on the Mega and the Serial Monitor open. You chat through them in the next step.
+
+   Set the Serial Monitor's line ending to **Newline**: each line you type there is sent to the HM-10 and shown as `[Arduino] <text>`, and text from the PC is shown as `[PC] <text>`. With "No line ending", nothing you type is sent.
 
 ### Step 3 (ESP32 bridge): Chat through the ESP32
 
@@ -65,8 +66,6 @@ Keep this sketch on the Mega and the Serial Monitor open. You chat through them 
    - **macOS**: `ls /dev/cu.usbserial*`, for example `/dev/cu.usbserial-0001`
    - **Linux**: `ls /dev/ttyUSB*`, for example `/dev/ttyUSB0`
 
-   No port? Install the [CH340 USB driver](https://docs.google.com/presentation/u/0/d/1AppyLZE2i848UmYqMS-MMrL8-V6ORkutv9SstkJ2Zmo).
-
 2. In [chat_hm10/chat_hm10-esp32.py](chat_hm10/chat_hm10-esp32.py), set `PORT` to that port and `EXPECTED_NAME` to your HM-10 name.
 
    ![Edit chat_hm10-esp32.py](resource/edit_python_chat.png)
@@ -74,31 +73,29 @@ Keep this sketch on the Mega and the Serial Monitor open. You chat through them 
 3. Run it:
 
    ```bash
-   cd chat_hm10
-   python chat_hm10-esp32.py
+   uv run chat_hm10/chat_hm10-esp32.py
    ```
 
    It keeps trying until it prints `Ready! Connected to <name>`. This normally takes a few seconds. Press Ctrl+C to give up.
 
-4. Type a message and press Enter. It shows up in the Arduino Serial Monitor, and text sent from the Serial Monitor shows up in the terminal. Type `exit` to quit.
+4. Upon success, type a message and press Enter. It shows up in the Arduino Serial Monitor, and text sent from the Serial Monitor shows up in the terminal. Type `exit` to quit.
 
    ![Chat in the Arduino Serial Monitor](resource/chat_result_arduinoide.png)
    ![Chat in the terminal](resource/chat_result_python.png)
 
 ### Step 3 (Direct BLE): Chat without an ESP32
 
-1. Turn on Bluetooth on your PC and unplug the ESP32. The HM-10 accepts one connection at a time.
+1. Turn on BT on your PC with the ESP32 unplugged, the HM-10 accepts one connection at a time.
 2. In [chat_hm10/chat_hm10-bleak.py](chat_hm10/chat_hm10-bleak.py), change `target_name="HM10_Mega"` to your HM-10 name.
 3. Run it, then chat as above:
 
    ```bash
-   cd chat_hm10
-   python chat_hm10-bleak.py
+   uv run chat_hm10/chat_hm10-bleak.py
    ```
 
 ## Part 2: Using it in your own program
 
-The `hm10_esp32` module lets your own Python program exchange text with the Arduino through the ESP32. It works like a serial port: connect, then `write()` and `read()`.
+The `hm10_esp32` module lets your own Python program exchange text with the Arduino through the ESP32, with APIs such as `write()` and `read()`.
 
 Set up the HM-10 first, as in [Part 1, Step 2](#step-2-set-up-the-hm-10).
 
@@ -115,7 +112,8 @@ Set up the HM-10 first, as in [Part 1, Step 2](#step-2-set-up-the-hm-10).
 2. Install `pyserial`:
 
    ```bash
-   pip install pyserial
+   uv init --bare   # skip if your project already has a pyproject.toml
+   uv add pyserial
    ```
 
 ### The calls
@@ -144,8 +142,6 @@ void setup() {
 void loop() {
   if (Serial3.available()) {
     String line = Serial3.readStringUntil('\n');
-    line.replace("OK+CONN", "");  // the HM-10 prints these itself when
-    line.replace("OK+LOST", "");  // a PC connects or disconnects
     line.trim();
     if (line.length() == 0) return;
     Serial3.println(line.toInt() + 1);
@@ -183,10 +179,9 @@ Expected output:
 ### Things to know
 
 - **End every message with `\n`**, and read with `readline()` on the PC and `readStringUntil('\n')` on the Arduino. A long message arrives in pieces, so a plain `read()` can return half of it.
-- **To check for data without waiting**, call `hm10.read()`. It returns `""` when nothing has arrived.
 - **Keep messages short.** The link carries text at about 250 bytes per second.
-- **On the Arduino, remove `OK+CONN` and `OK+LOST`** as the example does. The HM-10 prints them when a PC connects or disconnects.
 - **Do not start your own messages with `OK+`.** The module would take them for replies from the ESP32.
+- **Do not start your own messages with `AT`.** From the PC, the ESP32 takes a message starting with `AT+NAME` as a command and does not send it. From the Arduino, sending `AT` makes the HM-10 disconnect.
 
 All calls are listed in [chat_hm10/hm10_esp32/README.md](chat_hm10/hm10_esp32/README.md). The reasons behind these rules are in [Limits of the link](#limits-of-the-link).
 
@@ -237,8 +232,9 @@ The chat demo [chat_hm10-esp32.py](chat_hm10/chat_hm10-esp32.py) reads the HM-10
 - **Messages arrive in pieces.** The HM-10 sends what the Arduino writes as notifications of at most 20 bytes, and the ESP32 logs each one separately. One `read()` can therefore return part of a message. A `\n` at the end of each message, with `readline()`, puts the pieces back together.
 - **About 250 bytes per second from the PC.** The firmware takes at most 10 bytes from its serial port per cycle, and a cycle takes 25 to 35 ms. This figure is calculated from those two numbers, not measured.
 - **Text only.** `hm10_esp32` decodes what it receives as UTF-8 and drops bytes that are not valid UTF-8.
-- **`OK+CONN` and `OK+LOST` on the Arduino.** `init_hm10` turns on the HM-10's connection notices (`AT+NOTI1`). The HM-10 then prints these strings to the Arduino when a PC connects or disconnects, with no `\n` after them, so they can end up in front of the first message. A sketch can also use them to know when a PC is there.
+- **No connection notices on the Arduino.** `init_hm10` turns off the HM-10's connection notices (`AT+NOTI0`). With them on, the HM-10 would print `OK+CONN` and `OK+LOST` to the Arduino when a PC connects or disconnects, with no `\n` after them, so they would end up in front of the first message. To know whether a PC is connected, read the HM-10's STATE pin, if your board has one: it is HIGH while connected.
 - **`OK+` is reserved.** The ESP32 answers AT commands on the same `bt_com` log lines that carry data. `hm10_esp32` treats every payload that starts with `OK+` as such an answer, so data from the Arduino that starts with `OK+` never reaches `read()`.
+- **`AT` is reserved too.** The ESP32 reads its serial port 10 bytes at a time. A read that is exactly `AT+RESET`, `AT+NAME?` or `AT+STATUS?`, or that starts with `AT+NAME`, is handled as a command and not sent to the HM-10. On the Arduino side, the HM-10 takes `AT` received while connected as a disconnect command. While no PC is connected, it takes anything starting with `AT` from the Arduino as a command that can change its settings.
 
 ### Flashing the ESP32
 

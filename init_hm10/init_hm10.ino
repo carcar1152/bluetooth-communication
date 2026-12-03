@@ -1,6 +1,6 @@
 /*
  * HM-10 Initialization for Arduino Mega (Serial3)
- * Logic: Auto-Baud Detect -> Force Disconnect -> Restore Default -> Set Name -> Notify -> Reset
+ * Logic: Auto-Baud Detect -> Force Disconnect -> Restore Default -> Set Name -> Notify Off -> Reset
  */
 
 // --- USER CONFIGURATION ---
@@ -55,8 +55,8 @@ void setup() {
   sendATCommand(nameCmd.c_str()); // Max length is 12
   
   // 5. Enable Connection Notifications
-  Serial.println("Enabling notifications...");
-  sendATCommand("AT+NOTI1"); // Notify when link is established/lost
+  Serial.println("Disabling connection notifications...");
+  sendATCommand("AT+NOTI0"); // Do not print OK+CONN / OK+LOST to the Arduino
 
   // 6. Get the Bluetooth MAC Address
   Serial.println("Querying Bluetooth Address");
@@ -71,37 +71,49 @@ void setup() {
   Serial.println("Initialization Complete.");
 }
 
-void loop() {
-  // 1. Module to PC: Forward HM-10 responses to the Serial Monitor
-  if (Serial3.available()) {
-    Serial.println(Serial3.readString());
-  }
+// Chat: whatever you type in the Serial Monitor (line ending: Newline) is sent
+// over Bluetooth, and whatever arrives over Bluetooth is printed here.
+const unsigned long RX_GAP_MS = 50; // a pause this long ends an incoming message
+String rxBuffer = "";
+String txBuffer = "";
+unsigned long lastRxTime = 0;
 
-  // 2. PC to Module: Read user input and truncate line endings
-  if (Serial.available()) {
-    static String inputBuffer = ""; 
-    
-    while (Serial.available()) {
-      char c = Serial.read();
-      
-      // Check if the character is a line ending
-      if (c == '\r' || c == '\n') {
-        if (inputBuffer.length() > 0) {
-          // Send the clean string to the HM-10
-          Serial3.print(inputBuffer);
-          
-          // Debug: Show what was actually sent
-          Serial.print("\n[Sent to HM-10: ");
-          Serial.print(inputBuffer);
-          Serial.println("]");
-          
-          inputBuffer = ""; // Clear buffer for next command
-        }
-      } else {
-        inputBuffer += c; // Add character to buffer
-      }
+void loop() {
+  // 1. Bluetooth -> Serial Monitor: collect a message, print it after a short pause or a newline
+  while (Serial3.available()) {
+    char c = Serial3.read();
+    lastRxTime = millis();
+    if (c == '\r' || c == '\n') {
+      printReceived();
+    } else {
+      rxBuffer += c;
     }
   }
+  if (rxBuffer.length() > 0 && millis() - lastRxTime > RX_GAP_MS) {
+    printReceived();
+  }
+
+  // 2. Serial Monitor -> Bluetooth: send each typed line without its line ending
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\r' || c == '\n') {
+      if (txBuffer.length() > 0) {
+        Serial3.print(txBuffer);
+        Serial.print("[Arduino] ");
+        Serial.println(txBuffer);
+        txBuffer = "";
+      }
+    } else {
+      txBuffer += c;
+    }
+  }
+}
+
+void printReceived() {
+  if (rxBuffer.length() == 0) return;
+  Serial.print("[PC] ");
+  Serial.println(rxBuffer);
+  rxBuffer = "";
 }
 
 /**
