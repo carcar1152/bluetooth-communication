@@ -16,9 +16,9 @@ bleak is asynchronous, so most calls need `await` inside an `async` function.
 | `await connect()` | Scans for up to 10 seconds, connects, and subscribes to notifications on characteristic `0xFFE1`. Returns `True` when connected, `False` if the device was not found. |
 | `await write(data)` | Sends text in 20-byte chunks with a 20 ms pause between them. Returns the number of bytes sent, `0` if the link is down. |
 | `await read(size=-1, timeout=0)` | Returns the text received so far, at most `size` characters. Returns `""` if there is none. |
-| `await readline(timeout=-1)` | Waits for a full line and returns it with its `\n`. Returns `""` on timeout. |
+| `await read_until(terminator='\n', timeout=-1)` | Waits for `terminator` and returns the text before it, without the terminator, like Arduino's `readStringUntil()`. Returns `""` on timeout. |
 | `await disconnect()` | Closes the BLE connection. |
 
 `timeout` is in seconds. `timeout=0` returns at once and `timeout=-1` waits with no limit, the same as in `hm10_esp32`.
 
-`chat_hm10-bleak.py` shows them in use: one task prints each line `readline()` returns while another reads the keyboard and calls `write()`.
+`chat_hm10-bleak.py` shows them in use: one task prints each message `read_until()` returns while another reads the keyboard and calls `write()`.

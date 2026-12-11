@@ -14,7 +14,7 @@ class HM10ESP32Bridge:
         with HM10ESP32Bridge('COM3') as hm10:
             hm10.connect('HM10_Mega')
             hm10.write('hello\\n')
-            line = hm10.readline(timeout=2)
+            line = hm10.read_until('\\n', timeout=2)
     """
 
     # The firmware takes at most 10 bytes from its UART per cycle and recognises
@@ -38,7 +38,7 @@ class HM10ESP32Bridge:
         self.record_end = b'\x1b[0m\r\n'
         # Bytes read from the port that do not yet form a complete record
         self._rx_buf = b''
-        # Text received from the HM-10 that read()/readline() has not returned yet
+        # Text received from the HM-10 that read()/read_until() has not returned yet
         self._data = ''
         # A multi-byte character may be split across two BLE packets
         self._decoder = codecs.getincrementaldecoder('utf-8')(errors='ignore')
@@ -233,19 +233,23 @@ class HM10ESP32Bridge:
                 return ""
             time.sleep(self._POLL_INTERVAL)
 
-    def readline(self, timeout=-1):
-        """Returns one line received from the HM-10, including its '\\n'.
+    def read_until(self, terminator='\n', timeout=-1):
+        """Returns the text received before the next `terminator`, without the
+        terminator, like Arduino's readStringUntil().
 
-        timeout: seconds to wait for the end of the line; -1 waits until it arrives.
-        Returns "" on timeout. A line that is still incomplete stays buffered.
+        terminator: the text that ends a message, '\n' by default.
+        timeout: seconds to wait for the terminator; -1 waits until it arrives.
+        Returns "" on timeout. Text without a terminator yet stays buffered.
         """
+        if not terminator:
+            raise ValueError("terminator must not be empty")
         deadline = self._deadline(timeout)
         while True:
             with self._lock:
                 self._poll()
-                end = self._data.find('\n')
+                end = self._data.find(terminator)
                 if end >= 0:
-                    out, self._data = self._data[:end + 1], self._data[end + 1:]
+                    out, self._data = self._data[:end], self._data[end + len(terminator):]
                     return out
             if deadline is not None and time.time() >= deadline:
                 return ""

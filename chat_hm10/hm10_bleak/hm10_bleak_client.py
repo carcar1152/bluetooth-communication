@@ -9,7 +9,7 @@ class HM10BleakClient:
         self.client = None
         self.CHAR_UUID = "0000ffe1-0000-1000-8000-00805f9b34fb"
         self._rx_buffer = ""
-        # Set whenever a notification arrives, so read()/readline() can wait for it
+        # Set whenever a notification arrives, so read()/read_until() can wait for it
         self._rx_event = asyncio.Event()
         # A multi-byte character may be split across two BLE packets
         self._decoder = codecs.getincrementaldecoder('utf-8')(errors='ignore')
@@ -70,16 +70,20 @@ class HM10BleakClient:
         out, self._rx_buffer = self._rx_buffer[:size], self._rx_buffer[size:]
         return out
 
-    async def readline(self, timeout=-1):
-        """Returns one line received from the HM-10, including its '\n'.
+    async def read_until(self, terminator='\n', timeout=-1):
+        """Returns the text received before the next `terminator`, without the
+        terminator, like Arduino's readStringUntil().
 
-        timeout: seconds to wait for the end of the line; -1 waits until it arrives.
-        Returns "" on timeout. A line that is still incomplete stays buffered.
+        terminator: the text that ends a message, '\n' by default.
+        timeout: seconds to wait for the terminator; -1 waits until it arrives.
+        Returns "" on timeout. Text without a terminator yet stays buffered.
         """
-        if not await self._wait_until(lambda: '\n' in self._rx_buffer, timeout):
+        if not terminator:
+            raise ValueError("terminator must not be empty")
+        if not await self._wait_until(lambda: terminator in self._rx_buffer, timeout):
             return ""
-        end = self._rx_buffer.index('\n') + 1
-        out, self._rx_buffer = self._rx_buffer[:end], self._rx_buffer[end:]
+        end = self._rx_buffer.index(terminator)
+        out, self._rx_buffer = self._rx_buffer[:end], self._rx_buffer[end + len(terminator):]
         return out
 
     async def write(self, data):

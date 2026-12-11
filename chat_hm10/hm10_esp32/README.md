@@ -6,7 +6,7 @@ This Python module provides a high-level interface to interact with an ESP32 act
 
 ## Features
 
-* **Socket-style calls**: `connect()`, `write()`, `read()`, `readline()`, `close()`.
+* **Socket-style calls**: `connect()`, `write()`, `read()`, `read_until()`, `close()`.
 * **AT Command Parsing**: Handles specific commands implemented in the ESP32 firmware, including `AT+NAME`, `AT+STATUS`, and `AT+RESET`.
 * **Log Filtering**: Automatically strips ESP32 system logs and ANSI color escape codes to extract clean Bluetooth communication data.
 * **Automatic Concatenation**: Merges fragmented data packets (caused by the ESP32's 10-byte UART buffer) into single, readable strings.
@@ -43,7 +43,7 @@ from hm10_esp32 import HM10ESP32Bridge
 with HM10ESP32Bridge('/dev/ttyUSB0') as hm10:
     if hm10.connect('HM10_Mega', timeout=30):
         hm10.write("hello\n")
-        print(hm10.readline(timeout=3))
+        print(hm10.read_until('\n', timeout=3))
 ```
 
 ### `HM10ESP32Bridge(port, rx_timeout=0.1)`
@@ -79,12 +79,13 @@ Returns text received from the HM-10.
 * `timeout`: seconds to wait for the first character. `0` returns at once. `-1` waits until something arrives.
 * Returns: a `str`, or `""` if nothing arrived in time.
 
-### `readline(timeout=-1)`
+### `read_until(terminator='\n', timeout=-1)`
 
-Returns one line, including the `\n` at its end. Arduino's `println()` ends lines with `\r\n`, so call `.strip()` on the result.
+Returns the text before the next `terminator`, without the terminator, like Arduino's `readStringUntil()`. Arduino's `println()` ends lines with `\r\n`, so with the default `'\n'` the result ends with `\r`: call `.strip()` on it.
 
-* `timeout`: seconds to wait for the end of the line. `-1` waits until it arrives.
-* Returns: the line, or `""` on timeout. A line that is still incomplete stays buffered for the next call.
+* `terminator`: the text that ends a message. Default `'\n'`.
+* `timeout`: seconds to wait for the terminator. `-1` waits until it arrives.
+* Returns: the text, or `""` on timeout. Text without a terminator yet stays buffered for the next call.
 
 ### `close()`
 
@@ -104,13 +105,13 @@ Closes the serial port. **Call it before creating a new `HM10ESP32Bridge` on the
 * **AT commands in data.** The ESP32 handles `AT+RESET`, `AT+NAME?`, `AT+STATUS?` and `AT+NAME<name>` itself. Do not send these strings as data.
 * **Threads.** One thread may call `read()` while another calls `write()`. The module keeps AT commands apart from data, so `is_connected()` right after `write()` is safe.
 
-> **How data reaches Python:** the firmware prints every HM-10 notification and every `OK+...` reply as an ESP-IDF log line tagged `bt_com:` at INFO level. `read()`, `readline()` and the AT helpers keep only records tagged `bt_com:`. A record ends at the log's colour-reset code (`ESC[0m`) followed by `\r\n`, so a payload may contain newlines and keeps its spaces. A record split across two serial reads is kept until its end arrives. If the firmware's log tag or log level changes, or log colours are turned off (`CONFIG_LOG_COLORS`), this module receives nothing.
+> **How data reaches Python:** the firmware prints every HM-10 notification and every `OK+...` reply as an ESP-IDF log line tagged `bt_com:` at INFO level. `read()`, `read_until()` and the AT helpers keep only records tagged `bt_com:`. A record ends at the log's colour-reset code (`ESC[0m`) followed by `\r\n`, so a payload may contain newlines and keeps its spaces. A record split across two serial reads is kept until its end arrives. If the firmware's log tag or log level changes, or log colours are turned off (`CONFIG_LOG_COLORS`), this module receives nothing.
 
 ---
 
 ## Example Usage
 
-[`chat_hm10-esp32.py`](../chat_hm10-esp32.py) is a complete chat program: a background thread prints each line `readline()` returns while the main thread sends what the user types with `write()`.
+[`chat_hm10-esp32.py`](../chat_hm10-esp32.py) is a complete chat program: a background thread prints each message `read_until()` returns while the main thread sends what the user types with `write()`.
 
 ---
 

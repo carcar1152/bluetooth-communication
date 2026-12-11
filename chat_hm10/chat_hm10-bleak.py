@@ -6,8 +6,8 @@ async def receive_task(hm10):
     """Background task that prints each line received from the Arduino."""
     try:
         while True:
-            line = await hm10.readline()  # waits for a full line
-            msg = line.rstrip("\r\n")
+            line = await hm10.read_until('\n')  # waits for a full message
+            msg = line.rstrip("\r")
             if msg:
                 print(f"\r[Arduino]: {msg}")
                 print("You: ", end="", flush=True)

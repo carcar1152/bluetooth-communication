@@ -10,10 +10,10 @@ RETRY_INTERVAL = 1  # seconds between connection checks
 def background_listener(bridge):
     while True:
         try:
-            line = bridge.readline()  # waits for a full line from the Arduino
+            line = bridge.read_until('\n')  # waits for a full message from the Arduino
         except Exception:
             return  # port closed on exit
-        msg = line.rstrip("\r\n")
+        msg = line.rstrip("\r")
         if msg:
             print(f"\r[Arduino]: {msg}")
             print("You: ", end="", flush=True)

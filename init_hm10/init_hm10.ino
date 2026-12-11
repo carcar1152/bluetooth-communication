@@ -99,7 +99,7 @@ void loop() {
     if (c == '\r' || c == '\n') {
       if (txBuffer.length() > 0) {
         Serial3.print(txBuffer);
-        Serial3.print('\n'); // end of message, so the PC can use readline()
+        Serial3.print('\n'); // end of message, so the PC can use read_until('\n')
         Serial.print("You: ");
         Serial.println(txBuffer);
         txBuffer = "";

@@ -127,7 +127,7 @@ Set up the HM-10 first, as in [Part 1, Step 2](#step-2-set-up-the-hm-10).
 | `hm10.connect(name, timeout=-1)` | Connects to the HM-10 called `name`. Returns `True` once connected, `False` on timeout. |
 | `hm10.write(data)` | Sends text to the Arduino. |
 | `hm10.read(size=-1, timeout=0)` | Returns the text received so far, at most `size` characters. Returns `""` if there is none. |
-| `hm10.readline(timeout=-1)` | Waits for a full line and returns it with its `\n`. Returns `""` on timeout. |
+| `hm10.read_until(terminator='\n', timeout=-1)` | Waits for `terminator` and returns the text before it, without the terminator, like Arduino's `readStringUntil()`. Returns `""` on timeout. |
 | `hm10.is_connected()` | `True` while the link to the HM-10 is up. |
 | `hm10.close()` | Closes the serial port. |
 
@@ -165,7 +165,7 @@ if not hm10.connect('HM10_Mega', timeout=30):
 
 for n in [1, 10, 100]:
     hm10.write(f"{n}\n")                  # end each message with \n
-    answer = hm10.readline(timeout=3)     # "" if no answer within 3 seconds
+    answer = hm10.read_until('\n', timeout=3)  # "" if no answer within 3 seconds
     print(n, "->", answer.strip())
 
 hm10.close()
@@ -185,7 +185,7 @@ BLE delivers text in pieces (at most 20 bytes from the Arduino, 10 bytes from th
 
 | | PC (Python) | Arduino |
 |--|--|--|
-| **End each message with `\n`**: the provided APIs already handle it for you | `write("..." + "\n")`, `readline()` | `Serial3.println("...")`, `Serial3.readStringUntil('\n')` |
+| **End each message with `\n`**: the provided APIs already handle it for you | `write("..." + "\n")`, `read_until('\n')` | `Serial3.println("...")`, `Serial3.readStringUntil('\n')` |
 | **One character per message**: such as `F`, `L`, `R` | `write("F")`, `read(size=1, timeout=-1)` | `Serial3.write('F')`, `Serial3.read()` |
 
 Indeed, you may save the latency yourself by using `read()` and handle possible issues directly. 
@@ -240,7 +240,7 @@ The chat demo [chat_hm10-esp32.py](chat_hm10/chat_hm10-esp32.py) reads the HM-10
 
 ### Limits of the link
 
-- **Messages arrive in pieces.** The HM-10 sends what the Arduino writes as notifications of at most 20 bytes, and the ESP32 logs each one separately. One `read()` can therefore return part of a message. A `\n` at the end of each message, with `readline()`, puts the pieces back together; or send one character per message.
+- **Messages arrive in pieces.** The HM-10 sends what the Arduino writes as notifications of at most 20 bytes, and the ESP32 logs each one separately. One `read()` can therefore return part of a message. A `\n` at the end of each message, with `read_until('\n')`, puts the pieces back together; or send one character per message.
 - **About 250 bytes per second from the PC.** The firmware takes at most 10 bytes from its serial port per cycle, and a cycle takes 25 to 35 ms. This figure is calculated from those two numbers, not measured.
 - **Text only.** `hm10_esp32` decodes what it receives as UTF-8 and drops bytes that are not valid UTF-8.
 - **No connection notices on the Arduino.** `init_hm10` turns off the HM-10's connection notices (`AT+NOTI0`). With them on, the HM-10 would print `OK+CONN` and `OK+LOST` to the Arduino when a PC connects or disconnects, with no `\n` after them, so they would end up in front of the first message. To know whether a PC is connected, read the HM-10's STATE pin, if your board has one: it is HIGH while connected.
@@ -340,7 +340,8 @@ There are no automated tests. After a change, run the chat demo of Part 1 and th
 
 ### API changes
 
-- **December 2026**: `listen()` and `send()` were removed from `hm10_esp32` and `hm10_bleak`. Use `read()`, `readline()` and `write()` instead; `read()` with no arguments returns what `listen()` did. In `hm10_bleak` all three are async, so call them with `await`.
+- **December 2026**: `listen()` and `send()` were removed from `hm10_esp32` and `hm10_bleak`. Use `read()`, `read_until()` and `write()` instead; `read()` with no arguments returns what `listen()` did. In `hm10_bleak` all three are async, so call them with `await`.
+- **December 2026**: `readline()` was replaced by `read_until(terminator='\n', timeout=-1)` in both modules. You choose the end of a message, and, like Arduino's `readStringUntil()`, the result leaves it out.
 
 ### More documentation
 
