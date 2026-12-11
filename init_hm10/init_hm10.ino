@@ -93,13 +93,14 @@ void loop() {
     printReceived();
   }
 
-  // 2. Serial Monitor -> Bluetooth: send each typed line without its line ending
+  // 2. Serial Monitor -> Bluetooth: send each typed line, ending with '\n'
   while (Serial.available()) {
     char c = Serial.read();
     if (c == '\r' || c == '\n') {
       if (txBuffer.length() > 0) {
         Serial3.print(txBuffer);
-        Serial.print("[Arduino] ");
+        Serial3.print('\n'); // end of message, so the PC can use readline()
+        Serial.print("You: ");
         Serial.println(txBuffer);
         txBuffer = "";
       }
@@ -111,7 +112,7 @@ void loop() {
 
 void printReceived() {
   if (rxBuffer.length() == 0) return;
-  Serial.print("[PC] ");
+  Serial.print("[PC]: ");
   Serial.println(rxBuffer);
   rxBuffer = "";
 }
