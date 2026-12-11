@@ -3,15 +3,14 @@ import sys
 from hm10_bleak import HM10BleakClient
 
 async def receive_task(hm10):
-    """Background task that constantly checks the buffer and prints."""
+    """Background task that prints each line received from the Arduino."""
     try:
         while True:
-            incoming = hm10.listen()
-            if incoming:
-                print(f"\r[HM10]: {incoming}")
+            line = await hm10.readline()  # waits for a full line
+            msg = line.rstrip("\r\n")
+            if msg:
+                print(f"\r[Arduino]: {msg}")
                 print("You: ", end="", flush=True)
-            # Short sleep to allow other tasks (like send_task) to run
-            await asyncio.sleep(0.1)
     except asyncio.CancelledError:
         # This is expected when we shut down
         pass
@@ -38,7 +37,7 @@ async def send_task(hm10):
             return  # Returning here triggers the cleanup logic in main()
         
         if user_msg:
-            await hm10.send(user_msg + "\n")
+            await hm10.write(user_msg + "\n")
 
 async def main():
     hm10 = HM10BleakClient(target_name="HM10_Mega")

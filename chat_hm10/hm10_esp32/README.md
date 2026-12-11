@@ -96,7 +96,6 @@ Closes the serial port. **Call it before creating a new `HM10ESP32Bridge` on the
 * `get_hm10_name()`: returns the target HM-10 name stored in the ESP32, or `None` if the ESP32 does not reply.
 * `set_hm10_name(name)`: stores a new target name in the ESP32. Returns `True` if the ESP32 confirmed. Call `reset()` afterwards so the ESP32 connects to the new target.
 * `reset(connect_timeout=15.0)`: restarts the ESP32, then waits up to `connect_timeout` seconds for the link. Returns `True` if the ESP32 confirmed the reset.
-* `listen()`: same as `read()`. `send(text)`: same as `write(text)`. Both are the older names and still work.
 
 ### Limits
 
@@ -105,13 +104,13 @@ Closes the serial port. **Call it before creating a new `HM10ESP32Bridge` on the
 * **AT commands in data.** The ESP32 handles `AT+RESET`, `AT+NAME?`, `AT+STATUS?` and `AT+NAME<name>` itself. Do not send these strings as data.
 * **Threads.** One thread may call `read()` while another calls `write()`. The module keeps AT commands apart from data, so `is_connected()` right after `write()` is safe.
 
-> **How data reaches Python:** the firmware prints every HM-10 notification and every `OK+...` reply as an ESP-IDF log line tagged `bt_com:` at INFO level. `listen()` and the AT helpers keep only records tagged `bt_com:`. A record ends at the log's colour-reset code (`ESC[0m`) followed by `\r\n`, so a payload may contain newlines and keeps its spaces. A record split across two serial reads is kept until its end arrives. If the firmware's log tag or log level changes, or log colours are turned off (`CONFIG_LOG_COLORS`), this module receives nothing.
+> **How data reaches Python:** the firmware prints every HM-10 notification and every `OK+...` reply as an ESP-IDF log line tagged `bt_com:` at INFO level. `read()`, `readline()` and the AT helpers keep only records tagged `bt_com:`. A record ends at the log's colour-reset code (`ESC[0m`) followed by `\r\n`, so a payload may contain newlines and keeps its spaces. A record split across two serial reads is kept until its end arrives. If the firmware's log tag or log level changes, or log colours are turned off (`CONFIG_LOG_COLORS`), this module receives nothing.
 
 ---
 
 ## Example Usage
 
-[`chat_hm10-esp32.py`](../chat_hm10-esp32.py) is a complete chat program: a background thread prints what `listen()` returns while the main thread sends what the user types.
+[`chat_hm10-esp32.py`](../chat_hm10-esp32.py) is a complete chat program: a background thread prints each line `readline()` returns while the main thread sends what the user types with `write()`.
 
 ---
 

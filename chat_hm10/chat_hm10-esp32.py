@@ -9,11 +9,14 @@ RETRY_INTERVAL = 1  # seconds between connection checks
 
 def background_listener(bridge):
     while True:
-        msg = bridge.listen()
+        try:
+            line = bridge.readline()  # waits for a full line from the Arduino
+        except Exception:
+            return  # port closed on exit
+        msg = line.rstrip("\r\n")
         if msg:
-            print(f"\r[HM10]: {msg}")
+            print(f"\r[Arduino]: {msg}")
             print("You: ", end="", flush=True)
-        time.sleep(0.1)
 
 def main():
     bridge = HM10ESP32Bridge(port=PORT)
@@ -64,7 +67,7 @@ def main():
         while True:
             user_msg = input("You: ")
             if user_msg.lower() in ['exit', 'quit']: break
-            if user_msg: bridge.send(user_msg)
+            if user_msg: bridge.write(user_msg + "\n")
     except (KeyboardInterrupt, EOFError):
         pass
     finally:

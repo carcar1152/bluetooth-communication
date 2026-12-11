@@ -38,7 +38,7 @@ class HM10ESP32Bridge:
         self.record_end = b'\x1b[0m\r\n'
         # Bytes read from the port that do not yet form a complete record
         self._rx_buf = b''
-        # Text received from the HM-10 that read()/readline()/listen() has not returned yet
+        # Text received from the HM-10 that read()/readline() has not returned yet
         self._data = ''
         # A multi-byte character may be split across two BLE packets
         self._decoder = codecs.getincrementaldecoder('utf-8')(errors='ignore')
@@ -250,18 +250,6 @@ class HM10ESP32Bridge:
             if deadline is not None and time.time() >= deadline:
                 return ""
             time.sleep(self._POLL_INTERVAL)
-
-    # ------------------------------------------------------------------
-    # Older names, kept for existing scripts
-    # ------------------------------------------------------------------
-
-    def listen(self):
-        """Returns everything received from the HM-10 since the last call ("" if nothing)."""
-        return self.read()
-
-    def send(self, text):
-        """Sends data to be forwarded to HM-10 via GATT. Same as write()."""
-        self.write(text)
 
     def close(self):
         """Explicitly close the serial port."""
